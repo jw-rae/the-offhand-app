@@ -39,7 +39,7 @@ export function getTelegramConfig() {
 
     const entries = Object.entries(parsed)
     if (
-      entries.length !== 2 ||
+      entries.length === 0 ||
       entries.some(
         ([userId, authorId]) =>
           !/^[1-9]\d*$/.test(userId) ||
