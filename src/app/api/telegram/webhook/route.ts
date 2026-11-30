@@ -9,6 +9,7 @@ import {
   sendTelegramMessage,
   transcribeVoice,
 } from '@/lib/telegram/assistant'
+import { processTelegramMessage } from '@/lib/telegram/process-message'
 import {
   getTelegramConfig,
   hasValidSecret,
@@ -69,38 +70,39 @@ export async function POST(request: Request): Promise<Response> {
       return json({ ok: 'true' }, 200)
     }
 
-    const payload = await getPayload({ config: payloadConfig })
-    const existingDraft = await findTelegramDraft(payload, message.updateId)
-    if (existingDraft) return json({ ok: 'true' }, 200)
-
-    try {
-      const transcript =
-        message.kind === 'voice'
-          ? await transcribeVoice(message.fileId, assistantConfig)
-          : null
-      const post = await createTelegramDraft(
-        payload,
+    let payloadPromise: ReturnType<typeof getPayload> | undefined
+    const getLocalPayload = () => {
+      payloadPromise ??= getPayload({ config: payloadConfig })
+      return payloadPromise
+    }
+    const result = await processTelegramMessage(message, {
+      hasExistingDraft: async () =>
+        Boolean(await findTelegramDraft(await getLocalPayload(), message.updateId)),
+      transcribe: (fileId) => transcribeVoice(fileId, assistantConfig),
+      createDraft: async (transcript) => createTelegramDraft(
+        await getLocalPayload(),
         message,
         telegramConfig.authorMap[String(message.userId)],
         transcript,
         assistantConfig,
-      )
-
-      try {
-        await notifyTelegram(
-          message.userId,
-          post.title,
-          Number(post.id),
-          telegramConfig.botToken,
-        )
-      } catch {
-        console.warn('Telegram draft notification could not be delivered.')
-      }
-      return json({ ok: 'true' }, 200)
-    } catch (error) {
-      console.error('Telegram update could not be converted into a draft.', error)
-      return json({ error: 'Telegram update could not be processed.' }, 500)
-    }
+      ),
+      sendMessage: (text) => sendTelegramMessage(message.userId, text, telegramConfig.botToken),
+      notifyDraft: (draft) => notifyTelegram(
+        message.userId,
+        draft.title,
+        Number(draft.id),
+        telegramConfig.botToken,
+      ),
+      logFailure: (stage, error) => {
+        console.error(`Telegram draft processing failed during ${stage}.`, error)
+      },
+      logNotificationFailure: () => {
+        console.warn('Telegram feedback could not be delivered.')
+      },
+    })
+    return result === 'processed'
+      ? json({ ok: 'true' }, 200)
+      : json({ error: 'Telegram update could not be processed.' }, 500)
   } catch (error) {
     if (error instanceof WebhookRequestError) {
       return json({ error: error.message }, error.status)

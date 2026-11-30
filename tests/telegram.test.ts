@@ -51,6 +51,53 @@ test('GPT-5 draft requests use max_completion_tokens and create a draft', async 
   assert.equal(savedData?.author, 1)
 })
 
+test('generated titles and descriptions stay within the requested limits', async (t) => {
+  const config = {
+    botToken: 'bot-token',
+    foundryEndpoint: 'https://foundry.example.com',
+    foundryDeployment: 'the-offhand-writer-001',
+    foundryApiKey: 'key',
+    speechEndpoint: 'https://speech.example.com',
+    speechKey: 'speech-key',
+    speechLanguage: 'en-US',
+  }
+  let prompt = ''
+  t.mock.method(globalThis, 'fetch', async (_input: string | URL | Request, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as { messages: { content: string }[] }
+    prompt = body.messages[0].content
+    return Response.json({
+      choices: [{ message: { content: JSON.stringify({
+        title: '  A   Much Longer Article Title With Several Extra Words  ',
+        description: `${'A description with several words. '.repeat(12)}Final sentence.`,
+        blocks: [{ type: 'paragraph', text: 'Article content.' }],
+      }) } }],
+    })
+  })
+
+  let savedData: Record<string, unknown> | undefined
+  const payload = {
+    findByID: async () => ({ id: 1, role: 'author' }),
+    create: async ({ data }: { data: Record<string, unknown> }) => {
+      savedData = data
+      return { id: 5, ...data }
+    },
+  } as unknown as BasePayload
+
+  await createTelegramDraft(
+    payload,
+    { kind: 'text', updateId: 124, userId: 456, text: 'A brief' },
+    1,
+    null,
+    config,
+  )
+
+  assert.match(prompt, /aiming for three words and never exceeding six words/)
+  assert.match(prompt, /at most 150 characters/)
+  assert.equal(savedData?.title, 'A Much Longer Article Title With')
+  assert.ok(String(savedData?.description).length <= 150)
+  assert.ok(String(savedData?.description).endsWith('...'))
+})
+
 test('voice messages retain their duration for the short-audio limit', () => {
   const update = {
     update_id: 123,
