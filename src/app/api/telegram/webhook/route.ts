@@ -9,12 +9,6 @@ import {
   transcribeVoice,
 } from '@/lib/telegram/assistant'
 import {
-  claimUpdate,
-  completeUpdate,
-  failUpdate,
-  getUpdateStatus,
-} from '@/lib/telegram/idempotency'
-import {
   getTelegramConfig,
   hasValidSecret,
   parseAllowedMessage,
@@ -52,30 +46,23 @@ export async function POST(request: Request): Promise<Response> {
     const message = parseAllowedMessage(update, telegramConfig.authorMap)
     if (!message) return json({ ok: 'true' }, 200)
 
+    if (
+      message.kind === 'text' &&
+      /^\/(start|help)(?:@[^\s]+)?(?:\s*)$/i.test(message.text.trim())
+    ) {
+      try {
+        await notifyTelegramStart(message.userId, telegramConfig.botToken)
+      } catch {
+        console.warn('Telegram start/help response could not be delivered.')
+      }
+      return json({ ok: 'true' }, 200)
+    }
+
     const payload = await getPayload({ config: payloadConfig })
     const existingDraft = await findTelegramDraft(payload, message.updateId)
     if (existingDraft) return json({ ok: 'true' }, 200)
 
-    if (!(await claimUpdate(payload, message.updateId))) {
-      const status = await getUpdateStatus(payload, message.updateId)
-      return status === 'completed'
-        ? json({ ok: 'true' }, 200)
-        : json({ error: 'Telegram update is already being processed.' }, 503)
-    }
-
     try {
-      if (
-        message.kind === 'text' &&
-        /^\/(start|help)(?:@[^\s]+)?(?:\s*)$/i.test(message.text.trim())
-      ) {
-        try {
-          await notifyTelegramStart(message.userId, telegramConfig.botToken)
-        } catch {
-          console.warn('Telegram start/help response could not be delivered.')
-        }
-        return json({ ok: 'true' }, 200)
-      }
-
       const transcript =
         message.kind === 'voice'
           ? await transcribeVoice(message.fileId, assistantConfig)
@@ -87,7 +74,6 @@ export async function POST(request: Request): Promise<Response> {
         transcript,
         assistantConfig,
       )
-      await completeUpdate(payload, message.updateId, Number(post.id))
 
       try {
         await notifyTelegram(
@@ -101,11 +87,6 @@ export async function POST(request: Request): Promise<Response> {
       }
       return json({ ok: 'true' }, 200)
     } catch (error) {
-      try {
-        await failUpdate(payload, message.updateId)
-      } catch {
-        console.error('Telegram update failure state could not be saved.')
-      }
       console.error('Telegram update could not be converted into a draft.', error)
       return json({ error: 'Telegram update could not be processed.' }, 500)
     }
