@@ -52,7 +52,7 @@ Keep applied migrations: they are the database’s schema history.
 
 ## Telegram writing assistant
 
-The optional webhook uses Azure Foundry for article drafts and Azure Speech F0 for voice notes (up to 60 seconds). Configure the `TELEGRAM_*`, `AZURE_FOUNDRY_*`, and `AZURE_SPEECH_*` values from `.env.example`, then apply pending Payload migrations before registering the Telegram webhook.
+The optional webhook uses Azure Foundry for article drafts and Azure Speech F0 for voice notes (up to 30 minutes, within Telegram Bot API file-size limits). Configure the `TELEGRAM_*`, `AZURE_FOUNDRY_*`, and `AZURE_SPEECH_*` values from `.env.example`, then apply pending Payload migrations before registering the Telegram webhook.
 
 ## Architecture
 

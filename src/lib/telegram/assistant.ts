@@ -165,7 +165,7 @@ export async function transcribeVoice(
       .map(encodeURIComponent)
       .join('/')}`,
     MAX_TELEGRAM_FILE_BYTES,
-    30_000,
+    120_000,
   )
 
   const speechURL = new URL(
@@ -187,7 +187,7 @@ export async function transcribeVoice(
       Accept: 'application/json',
     },
     body: speechBody,
-    signal: AbortSignal.timeout(45_000),
+    signal: AbortSignal.timeout(300_000),
   })
   if (!response.ok) throw new Error('Azure Speech transcription failed.')
 

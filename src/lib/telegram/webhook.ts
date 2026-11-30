@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto'
 
 const MAX_UPDATE_BYTES = 64 * 1024
 const MAX_VOICE_BYTES = 20 * 1024 * 1024
-const MAX_VOICE_DURATION_SECONDS = 60
+const MAX_VOICE_DURATION_SECONDS = 30 * 60
 
 export type TelegramMessage =
   | { kind: 'text'; updateId: number; userId: number; text: string }
