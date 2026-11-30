@@ -232,6 +232,18 @@ export async function notifyTelegramStart(
   userId: number,
   botToken: string,
 ): Promise<void> {
+  await sendTelegramMessage(
+    userId,
+    'Send me a writing brief as text or a voice note up to 60 seconds. I’ll turn it into a draft for you to review in The Offhand admin.',
+    botToken,
+  )
+}
+
+export async function sendTelegramMessage(
+  userId: number,
+  text: string,
+  botToken: string,
+): Promise<void> {
   await telegramJSON(
     `https://api.telegram.org/bot${botToken}/sendMessage`,
     {
@@ -239,7 +251,7 @@ export async function notifyTelegramStart(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         chat_id: userId,
-        text: 'Send me a writing brief as text or voice note (up to 30 minutes). I’ll turn it into a draft for you to review in The Offhand admin.',
+        text,
       }),
     },
   )
@@ -259,7 +271,7 @@ async function generateArticle(
     },
     body: JSON.stringify({
       model: assistantConfig.foundryDeployment,
-      max_tokens: 3000,
+      max_completion_tokens: 3000,
       response_format: { type: 'json_object' },
       messages: [
         {
@@ -273,7 +285,9 @@ async function generateArticle(
     signal: AbortSignal.timeout(60_000),
   })
 
-  if (!response.ok) throw new Error('Azure Foundry article generation failed.')
+  if (!response.ok) {
+    throw new Error(`Azure Foundry article generation failed (HTTP ${response.status}).`)
+  }
 
   const result: unknown = await response.json()
   if (

@@ -6,7 +6,7 @@ const MAX_VOICE_DURATION_SECONDS = 30 * 60
 
 export type TelegramMessage =
   | { kind: 'text'; updateId: number; userId: number; text: string }
-  | { kind: 'voice'; updateId: number; userId: number; fileId: string }
+  | { kind: 'voice'; updateId: number; userId: number; fileId: string; duration: number }
 
 export class WebhookRequestError extends Error {
   constructor(
@@ -197,6 +197,7 @@ export function parseAllowedMessage(
       updateId: update.update_id,
       userId,
       fileId,
+      duration,
     }
   }
 

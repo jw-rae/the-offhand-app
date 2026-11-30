@@ -52,7 +52,7 @@ Keep applied migrations: they are the database’s schema history.
 
 ## Telegram writing assistant
 
-The optional webhook uses Azure Foundry for article drafts and Azure Speech F0 for voice notes (up to 30 minutes, within Telegram Bot API file-size limits). Configure the `TELEGRAM_*`, `AZURE_FOUNDRY_*`, and `AZURE_SPEECH_*` values from `.env.example`, then apply pending Payload migrations before registering the Telegram webhook.
+The optional webhook uses Azure Foundry for article drafts and Azure Speech for voice notes. The current short-audio transcription API supports voice notes up to 60 seconds; 30-minute recordings are not yet supported. Configure the `TELEGRAM_*`, `AZURE_FOUNDRY_*`, and `AZURE_SPEECH_*` values from `.env.example`, then apply pending Payload migrations before registering the Telegram webhook.
 
 The homepage headline is always the newest published post. Recent posts follow
 in the optional queue position order (lowest number first), then by newest

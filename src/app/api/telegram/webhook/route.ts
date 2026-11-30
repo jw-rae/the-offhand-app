@@ -6,6 +6,7 @@ import {
   getAssistantConfig,
   notifyTelegram,
   notifyTelegramStart,
+  sendTelegramMessage,
   transcribeVoice,
 } from '@/lib/telegram/assistant'
 import {
@@ -55,6 +56,16 @@ export async function POST(request: Request): Promise<Response> {
       } catch {
         console.warn('Telegram start/help response could not be delivered.')
       }
+      return json({ ok: 'true' }, 200)
+    }
+
+    // Azure's short-audio transcription API only supports 60 seconds.
+    if (message.kind === 'voice' && message.duration > 60) {
+      await sendTelegramMessage(
+        message.userId,
+        'Sorry, voice notes over 60 seconds are not supported yet. Please send a shorter recording.',
+        telegramConfig.botToken,
+      )
       return json({ ok: 'true' }, 200)
     }
 
