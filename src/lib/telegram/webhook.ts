@@ -8,6 +8,14 @@ export type TelegramMessage =
   | { kind: 'text'; updateId: number; userId: number; text: string }
   | { kind: 'voice'; updateId: number; userId: number; fileId: string; duration: number }
 
+export type TelegramCallback = {
+  kind: 'callback'
+  updateId: number
+  userId: number
+  callbackId: string
+  data: string
+}
+
 export class WebhookRequestError extends Error {
   constructor(
     message: string,
@@ -131,7 +139,7 @@ export async function readTelegramUpdate(request: Request): Promise<unknown> {
 export function parseAllowedMessage(
   update: unknown,
   authorMap: Record<string, number>,
-): TelegramMessage | null {
+): TelegramMessage | TelegramCallback | null {
   if (
     !isRecord(update) ||
     typeof update.update_id !== 'number' ||
@@ -139,6 +147,36 @@ export function parseAllowedMessage(
     update.update_id < 0
   ) {
     throw new WebhookRequestError('Update is invalid.', 400)
+  }
+
+  if (isRecord(update.callback_query)) {
+    const callback = update.callback_query
+    if (
+      !isRecord(callback.from) ||
+      typeof callback.from.id !== 'number' ||
+      !Number.isSafeInteger(callback.from.id) ||
+      callback.from.id <= 0 ||
+      callback.from.is_bot === true ||
+      !Object.hasOwn(authorMap, String(callback.from.id)) ||
+      !isRecord(callback.message) ||
+      !isRecord(callback.message.chat) ||
+      callback.message.chat.type !== 'private' ||
+      callback.message.chat.id !== callback.from.id ||
+      typeof callback.id !== 'string' ||
+      callback.id.length === 0 ||
+      callback.id.length > 256 ||
+      typeof callback.data !== 'string' ||
+      callback.data.length === 0 ||
+      Buffer.byteLength(callback.data, 'utf8') > 64
+    ) return null
+
+    return {
+      kind: 'callback',
+      updateId: update.update_id,
+      userId: callback.from.id,
+      callbackId: callback.id,
+      data: callback.data,
+    }
   }
 
   if (!isRecord(update.message)) return null

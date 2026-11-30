@@ -7,6 +7,7 @@ import * as migration_20261021_185122_add_user_roles_and_post_authors from './20
 import * as migration_20261023_182800_add_telegram_idempotency from './20261023_182800_add_telegram_idempotency';
 import * as migration_20261024_010000_add_homepage_post_queue from './20261024_010000_add_homepage_post_queue';
 import * as migration_20261024_011500_backfill_published_post_dates from './20261024_011500_backfill_published_post_dates';
+import * as migration_20261201_000000_add_telegram_conversations from './20261201_000000_add_telegram_conversations';
 
 export const migrations = [
   {
@@ -53,5 +54,10 @@ export const migrations = [
     up: migration_20261024_011500_backfill_published_post_dates.up,
     down: migration_20261024_011500_backfill_published_post_dates.down,
     name: '20261024_011500_backfill_published_post_dates'
+  },
+  {
+    up: migration_20261201_000000_add_telegram_conversations.up,
+    down: migration_20261201_000000_add_telegram_conversations.down,
+    name: '20261201_000000_add_telegram_conversations'
   },
 ];

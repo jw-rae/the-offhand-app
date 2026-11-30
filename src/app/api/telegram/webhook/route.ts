@@ -1,6 +1,7 @@
 import payloadConfig from '@payload-config'
 import { getPayload } from 'payload'
 import {
+  answerTelegramCallback,
   createTelegramDraft,
   findTelegramDraft,
   getAssistantConfig,
@@ -9,7 +10,8 @@ import {
   sendTelegramMessage,
   transcribeVoice,
 } from '@/lib/telegram/assistant'
-import { processTelegramMessage } from '@/lib/telegram/process-message'
+import { processConversation } from '@/lib/telegram/conversation'
+import { createConversationStore } from '@/lib/telegram/conversation-store'
 import {
   getTelegramConfig,
   hasValidSecret,
@@ -75,34 +77,32 @@ export async function POST(request: Request): Promise<Response> {
       payloadPromise ??= getPayload({ config: payloadConfig })
       return payloadPromise
     }
-    const result = await processTelegramMessage(message, {
-      hasExistingDraft: async () =>
-        Boolean(await findTelegramDraft(await getLocalPayload(), message.updateId)),
+    const payload = await getLocalPayload()
+    await processConversation(message, {
+      store: createConversationStore(payload),
       transcribe: (fileId) => transcribeVoice(fileId, assistantConfig),
-      createDraft: async (transcript) => createTelegramDraft(
-        await getLocalPayload(),
-        message,
+      findDraft: (updateId) => findTelegramDraft(payload, updateId),
+      createDraft: (updateId, brief, options) => createTelegramDraft(
+        payload,
+        { kind: 'text', updateId, userId: message.userId, text: brief },
         telegramConfig.authorMap[String(message.userId)],
-        transcript,
+        null,
         assistantConfig,
+        options,
       ),
-      sendMessage: (text) => sendTelegramMessage(message.userId, text, telegramConfig.botToken),
-      notifyDraft: (draft) => notifyTelegram(
+      sendMessage: (text, keyboard) => sendTelegramMessage(message.userId, text, telegramConfig.botToken, keyboard),
+      notifyDraft: (draft, keyboard) => notifyTelegram(
         message.userId,
         draft.title,
         Number(draft.id),
         telegramConfig.botToken,
+        keyboard,
       ),
-      logFailure: (stage, error) => {
-        console.error(`Telegram draft processing failed during ${stage}.`, error)
-      },
-      logNotificationFailure: () => {
-        console.warn('Telegram feedback could not be delivered.')
-      },
+      answerCallback: (callbackId) => answerTelegramCallback(callbackId, telegramConfig.botToken),
+      // Avoid logging briefs, transcripts, or upstream request bodies.
+      logFailure: (stage) => console.warn(`Telegram conversation failed during ${stage}.`),
     })
-    return result === 'processed'
-      ? json({ ok: 'true' }, 200)
-      : json({ error: 'Telegram update could not be processed.' }, 500)
+    return json({ ok: 'true' }, 200)
   } catch (error) {
     if (error instanceof WebhookRequestError) {
       return json({ error: error.message }, error.status)
