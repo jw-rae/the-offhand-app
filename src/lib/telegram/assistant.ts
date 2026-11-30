@@ -228,6 +228,23 @@ export async function notifyTelegram(
   )
 }
 
+export async function notifyTelegramStart(
+  userId: number,
+  botToken: string,
+): Promise<void> {
+  await telegramJSON(
+    `https://api.telegram.org/bot${botToken}/sendMessage`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: userId,
+        text: 'Send me a writing brief as text or voice note (up to 30 minutes). I’ll turn it into a draft for you to review in The Offhand admin.',
+      }),
+    },
+  )
+}
+
 async function generateArticle(
   source: string,
   assistantConfig: AssistantConfig,

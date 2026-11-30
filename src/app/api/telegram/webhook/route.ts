@@ -5,6 +5,7 @@ import {
   findTelegramDraft,
   getAssistantConfig,
   notifyTelegram,
+  notifyTelegramStart,
   transcribeVoice,
 } from '@/lib/telegram/assistant'
 import {
@@ -63,6 +64,18 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     try {
+      if (
+        message.kind === 'text' &&
+        /^\/(start|help)(?:@[^\s]+)?(?:\s*)$/i.test(message.text.trim())
+      ) {
+        try {
+          await notifyTelegramStart(message.userId, telegramConfig.botToken)
+        } catch {
+          console.warn('Telegram start/help response could not be delivered.')
+        }
+        return json({ ok: 'true' }, 200)
+      }
+
       const transcript =
         message.kind === 'voice'
           ? await transcribeVoice(message.fileId, assistantConfig)
@@ -87,13 +100,13 @@ export async function POST(request: Request): Promise<Response> {
         console.warn('Telegram draft notification could not be delivered.')
       }
       return json({ ok: 'true' }, 200)
-    } catch {
+    } catch (error) {
       try {
         await failUpdate(payload, message.updateId)
       } catch {
         console.error('Telegram update failure state could not be saved.')
       }
-      console.error('Telegram update could not be converted into a draft.')
+      console.error('Telegram update could not be converted into a draft.', error)
       return json({ error: 'Telegram update could not be processed.' }, 500)
     }
   } catch (error) {
@@ -101,7 +114,7 @@ export async function POST(request: Request): Promise<Response> {
       return json({ error: error.message }, error.status)
     }
 
-    console.error('Telegram webhook request could not be processed.')
+    console.error('Telegram webhook request could not be processed.', error)
     return json({ error: 'Webhook request could not be processed.' }, 500)
   }
 }
