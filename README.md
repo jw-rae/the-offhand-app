@@ -50,6 +50,10 @@ npm run generate:importmap  # Regenerate Payload admin imports
 
 Keep applied migrations: they are the database’s schema history.
 
+## Telegram writing assistant
+
+The optional webhook uses Azure Foundry for article drafts and Azure Speech F0 for voice notes (up to 30 minutes, within Telegram Bot API file-size limits). Configure the `TELEGRAM_*`, `AZURE_FOUNDRY_*`, and `AZURE_SPEECH_*` values from `.env.example`, then apply pending Payload migrations before registering the Telegram webhook.
+
 The homepage headline is always the newest published post. Recent posts follow
 in the optional queue position order (lowest number first), then by newest
 published date. Drafts never appear on the homepage. Queue positions are
@@ -62,6 +66,9 @@ is read-only in the admin.
 ```mermaid
 flowchart LR
   Visitor --> Next["Next.js + Payload CMS"]
+  Telegram --> Next
   Next --> DB[(PostgreSQL)]
   Next --> Media["Azure Blob Storage"]
+  Next --> Foundry["Azure Foundry"]
+  Next --> Speech["Azure Speech F0"]
 ```

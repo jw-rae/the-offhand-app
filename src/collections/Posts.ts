@@ -93,6 +93,14 @@ export const Posts: CollectionConfig = {
       },
     },
     {
+      name: 'telegramUpdateId',
+      type: 'text',
+      unique: true,
+      admin: {
+        hidden: true,
+      },
+    },
+    {
       name: 'homepageQueuePosition',
       type: 'number',
       unique: true,
