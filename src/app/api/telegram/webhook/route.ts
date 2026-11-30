@@ -74,13 +74,13 @@ export async function POST(request: Request): Promise<Response> {
         transcript,
         assistantConfig,
       )
-      await completeUpdate(payload, message.updateId, post.id)
+      await completeUpdate(payload, message.updateId, Number(post.id))
 
       try {
         await notifyTelegram(
           message.userId,
           post.title,
-          post.id,
+          Number(post.id),
           telegramConfig.botToken,
         )
       } catch {
